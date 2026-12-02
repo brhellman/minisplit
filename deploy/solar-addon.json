@@ -1,0 +1,11 @@
+{
+  "label": "Mini split",
+  "short_label": "Split",
+  "url": "http://127.0.0.1:8081",
+  "style": {
+    "--bg": "transparent", "--surface": "#0f2440", "--sunk": "rgba(0,0,0,0.28)", "--ink": "#e8eef8",
+    "--muted": "#93a4c3", "--line": "rgba(255,255,255,0.14)", "--heat": "#f29f4c", "--cool": "#63ade2",
+    "--auto": "#3ecf7a", "--dry": "#aa9bd8", "--fan": "#93a4c3", "--off": "#6e8089", "--clean": "#5fc0ae",
+    "--volt": "#d4a017", "--danger": "#d9534f"
+  }
+}

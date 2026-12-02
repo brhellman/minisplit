@@ -1,0 +1,57 @@
+[Unit]
+Description=Mini split local controller
+Documentation=file:///opt/minisplit/README.md
+After=network-online.target time-sync.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+WorkingDirectory=/opt/minisplit
+ExecStart=/usr/bin/python3 -m minisplit
+Environment=MINISPLIT_HOME=/var/lib/minisplit
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Restart=always
+RestartSec=5
+# The app pings the watchdog only while its worker threads are healthy.
+WatchdogSec=120
+TimeoutStopSec=15
+
+# Runs as a throwaway system user that owns only /var/lib/minisplit
+# and may open serial ports (dialout group).
+DynamicUser=yes
+SupplementaryGroups=dialout
+StateDirectory=minisplit
+StateDirectoryMode=0700
+UMask=0077
+
+# Hardening: no privileges, read-only system, no access to home folders.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=200M
+
+# Network: answer only your home network. 100.64.0.0/10 is for Tailscale,
+# if you use it for remote access; delete it if you don't.
+IPAddressDeny=any
+IPAddressAllow=localhost link-local multicast 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 fc00::/7
+
+[Install]
+WantedBy=multi-user.target

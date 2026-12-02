@@ -1,0 +1,2 @@
+# Runtime: only pyserial (on Raspberry Pi OS: sudo apt install python3-serial)
+pyserial>=3.5

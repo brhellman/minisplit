@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#E7EDF0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F161A" media="(prefers-color-scheme: dark)">
+<title>Mini split</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<main data-app="minisplit">
+
+  <div class="banner" id="banner" role="alert"></div>
+  <div class="cols">
+    <div class="col col-a">
+    <section data-o="1" class="hero" aria-label="Current settings">
+      <p class="conn" id="conn"><span></span><b id="conntext">Connecting</b><button class="btn" id="recheck">Check now</button></p>
+      <div class="dialwrap">
+        <svg viewBox="0 0 300 250" aria-hidden="true">
+          <path class="arc-track" d="M 65.15 219.85 A 120 120 0 1 1 234.85 219.85" fill="none" stroke-width="14" stroke-linecap="round"/>
+          <path class="arc-fill" id="arcfill" d="M 65.15 219.85 A 120 120 0 1 1 234.85 219.85" fill="none" stroke-width="14" stroke-linecap="round"/>
+          <circle class="room-tick" id="roomtick" r="5" cx="-20" cy="-20"/>
+        </svg>
+        <div class="dialtext">
+          <p class="modeword" id="modeword">Connecting…</p>
+          <div class="setpoint" id="setpoint" aria-live="polite">--<sup>°F</sup></div>
+        </div>
+      </div>
+      <div class="steppers">
+        <button id="down" aria-label="Lower setpoint">−</button>
+        <button id="up" aria-label="Raise setpoint">+</button>
+      </div>
+      <div class="readings">
+        <div><b id="indoor">--</b><span>Room</span></div>
+        <div><b id="outdoor">--</b><span>Outside</span></div>
+      </div>
+      <div class="modes" role="group" aria-label="Mode" id="modes"></div>
+      <div class="opts">
+        <label class="f">Fan<select id="fan"></select></label>
+        <label class="f">Louver<select id="swing"></select></label>
+        <label class="f">Preset<select id="preset"></select></label>
+      </div>
+    </section>
+    <section data-o="2" aria-label="Schedule status">
+      <div class="follow">
+        <p id="follow">Loading schedule…</p>
+        <div class="row">
+          <button class="btn" id="hold"></button>
+          <button class="btn" id="resume">Resume schedule</button>
+        </div>
+      </div>
+      <p class="muted small mt8" id="nextline"></p>
+    </section>
+    <section data-o="5" aria-label="Self-clean" class="clean" id="clean">
+      <h2>Coil self-clean</h2>
+      <div class="state">
+        <svg class="drops" viewBox="0 0 38 38" aria-hidden="true"><path d="M19 4c5 7 10 12.5 10 18a10 10 0 0 1-20 0c0-5.5 5-11 10-18z" opacity=".9"/><path d="M29 6c2 3 4 5 4 7.2a4 4 0 0 1-8 0C25 11 27 9 29 6z" opacity=".55"/></svg>
+        <p id="cleanstate">Dries and freshens the indoor coil, then turns the unit off.</p>
+      </div>
+      <div class="progress" aria-hidden="true"><i id="cleanbar"></i></div>
+      <div class="row"><button class="btn solid" id="cleanbtn">Start self-clean</button></div>
+      <details>
+        <summary>What self-clean does</summary>
+        <p>When the unit cools or dehumidifies, water condenses on the indoor coil (the evaporator). If that coil stays damp, mold and bacteria can grow there, and that's the musty smell some mini-splits get.</p>
+        <p>Self-clean runs a cycle that dries the coil out: the fan runs, the unit may briefly heat the coil, and then it shuts itself off. MrCool's remote manual says it takes about 20 to 45 minutes. Most other controls are locked out until it finishes, and pressing stop or turning the unit off cancels it.</p>
+        <p>It works best right after a stretch of cooling or dry mode. A good habit is running it every week or two during cooling season and once before you switch to heat. It doesn't replace washing the filters or an occasional deep coil cleaning.</p>
+      </details>
+    </section>
+    <section data-o="6" aria-label="Off timer">
+      <div class="headrow"><h2>Turn off in</h2></div>
+      <div class="row" id="timer">
+        <button class="btn" data-m="30">30 min</button>
+        <button class="btn" data-m="60">1 hr</button>
+        <button class="btn" data-m="120">2 hr</button>
+        <button class="btn" data-m="240">4 hr</button>
+        <button class="btn warn" data-m="0" id="cancelTimer">Cancel</button>
+      </div>
+      <p class="muted small mt8" id="timerline"></p>
+    </section>
+    <section data-o="9" aria-label="Unit">
+      <div class="row spread">
+        <span class="muted">Indoor unit display</span>
+        <button class="btn" id="display">Turn display on/off</button>
+      </div>
+    </section>
+    </div>
+    <div class="col col-b">
+    <section data-o="3" aria-label="Power use" id="energy">
+      <div class="headrow"><h2>Power use</h2><span class="muted small" id="powernote"></span></div>
+      <div class="live"><div class="watts" id="watts">--<small>W</small></div><span class="pulse" id="pulse"></span></div>
+      <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+      <div class="stats">
+        <div class="stat"><b id="today">--</b><span>kWh today</span><em id="todaycost"></em></div>
+        <div class="stat"><b id="month">--</b><span id="monthlabel">kWh this month</span><em id="monthcost"></em></div>
+        <div class="stat"><b id="avg">--</b><span>kWh per day</span><em id="avgcost"></em></div>
+      </div>
+      <svg class="bars" id="bars" viewBox="0 0 560 130" role="img" aria-label="Energy used per day over the last two weeks"></svg>
+      <div class="rate">
+        <label for="rate">Electricity rate</label>
+        <span>$</span><input id="rate" type="number" step="0.01" min="0" placeholder="0.15" inputmode="decimal">
+        <span>/kWh</span>
+        <button class="btn" id="saverate">Save</button>
+      </div>
+    </section>
+    <section data-o="4" aria-label="Temperature history">
+      <div class="headrow">
+        <h2>Temperature</h2>
+        <div class="range" id="range">
+          <button data-h="24" aria-pressed="true">Day</button>
+          <button data-h="168" aria-pressed="false">Week</button>
+        </div>
+      </div>
+      <svg class="chart" id="chart" viewBox="0 0 560 220" role="img" aria-label="Room temperature and setpoint over time"></svg>
+      <div class="legend">
+        <span><i class="lg-room"></i>Room</span>
+        <span><i class="lg-set"></i>Setpoint</span>
+        <span><i class="lg-out"></i>Outside</span>
+        <span><i class="lg-heat"></i>Heating</span>
+        <span><i class="lg-cool"></i>Cooling</span>
+      </div>
+    </section>
+    <section data-o="7" aria-label="Schedules">
+      <div class="headrow"><h2>Schedules</h2><button class="btn" id="add">Add</button></div>
+      <div id="schedules"></div>
+      <div class="savebar" id="savebar">
+        <span id="savemsg" role="status">Unsaved schedule changes</span>
+        <span class="row"><button class="btn" id="discard">Discard</button><button class="btn" id="save">Save</button></span>
+      </div>
+    </section>
+    <section data-o="8" aria-label="Activity">
+      <div class="headrow"><h2>Activity</h2></div>
+      <ul class="log" id="log"></ul>
+    </section>
+    </div>
+  </div>
+</main>
+
+<script src="/app.js" defer></script>
+</body>
+</html>

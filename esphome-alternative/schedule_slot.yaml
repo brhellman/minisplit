@@ -1,0 +1,94 @@
+# ---------------------------------------------------------------------------
+# One schedule slot. mrcool-minisplit.yaml includes this file once per slot.
+# Everything here is editable from the device's web page and survives reboots.
+# ---------------------------------------------------------------------------
+
+datetime:
+  - platform: template
+    id: sched_${n}_time
+    name: "Sched ${n} ${label} - Time"
+    type: time
+    time_id: sntp_time
+    optimistic: true
+    restore_value: true
+    initial_value: "${time}"
+    on_time:
+      then:
+        - if:
+            condition:
+              lambda: |-
+                if (!id(schedules_enabled).state) return false;
+                std::string days = id(sched_${n}_days).current_option();
+                int dow = id(sntp_time).now().day_of_week;   // 1 = Sun ... 7 = Sat
+                bool weekend = (dow == 1 || dow == 7);
+                if (days == "Off")       return false;
+                if (days == "Every day") return true;
+                if (days == "Weekdays")  return !weekend;
+                if (days == "Weekends")  return weekend;
+                static const char *names[] = {"", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+                return days == names[dow];
+            then:
+              - script.execute: run_sched_${n}
+
+select:
+  - platform: template
+    id: sched_${n}_days
+    name: "Sched ${n} ${label} - Days"
+    options: ["Off", "Every day", "Weekdays", "Weekends", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    initial_option: "${days}"
+    optimistic: true
+    restore_value: true
+
+  - platform: template
+    id: sched_${n}_mode
+    name: "Sched ${n} ${label} - Mode"
+    options: ["Off", "Cool", "Heat", "Auto", "Dry", "Fan only"]
+    initial_option: "${mode}"
+    optimistic: true
+    restore_value: true
+
+  - platform: template
+    id: sched_${n}_fan
+    name: "Sched ${n} ${label} - Fan"
+    options: ["Auto", "Silent", "Low", "Medium", "High", "Turbo"]
+    initial_option: "${fan}"
+    optimistic: true
+    restore_value: true
+
+  - platform: template
+    id: sched_${n}_preset
+    name: "Sched ${n} ${label} - Preset"
+    options: ["None", "Eco", "Sleep", "Boost", "Freeze protect"]
+    initial_option: "${preset}"
+    optimistic: true
+    restore_value: true
+
+number:
+  - platform: template
+    id: sched_${n}_temp
+    name: "Sched ${n} ${label} - Setpoint"
+    unit_of_measurement: "°F"
+    min_value: 62
+    max_value: 86
+    step: 1
+    mode: box
+    initial_value: ${temp_f}
+    optimistic: true
+    restore_value: true
+
+button:
+  - platform: template
+    name: "Sched ${n} ${label} - Run now"
+    on_press:
+      - script.execute: run_sched_${n}
+
+script:
+  - id: run_sched_${n}
+    then:
+      - script.execute:
+          id: apply_settings
+          source: "Sched ${n} ${label}"
+          mode_str: !lambda 'return std::string(id(sched_${n}_mode).current_option());'
+          temp_f: !lambda 'return id(sched_${n}_temp).state;'
+          fan_str: !lambda 'return std::string(id(sched_${n}_fan).current_option());'
+          preset_str: !lambda 'return std::string(id(sched_${n}_preset).current_option());'
