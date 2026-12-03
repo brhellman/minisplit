@@ -317,8 +317,11 @@ class Controller:
                     events.append((when, s))
                     break
         events.sort(key=lambda e: e[0])
-        return [{"at": w.isoformat(timespec="minutes"), "name": s["name"], "mode": s["mode"],
-                 "target_f": s["target_f"]} for w, s in events[:count]]
+        def shown(s):                               # freeze guard is always heat at 46 °F
+            freeze = s["preset"] == "freeze" and s["mode"] not in ("off", "self_clean")
+            return ("heat", midea.c_to_f(midea.FREEZE_PROTECT_C)) if freeze else (s["mode"], s["target_f"])
+        return [{"at": w.isoformat(timespec="minutes"), "name": s["name"], "mode": shown(s)[0],
+                 "target_f": shown(s)[1]} for w, s in events[:count]]
 
     def due_schedules(self, now: datetime) -> list:
         """Schedules whose time fell in (last tick, now].

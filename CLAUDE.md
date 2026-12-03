@@ -155,6 +155,15 @@ Verified byte-for-byte against captured traffic (vectors in tests):
   The unit is fed from the inverter's output, so its energy is solar/battery unless the
   inverter is passing the grid through; this project doesn't know which, and the cost on the
   page is simply kWh x rate.
+- Freeze protection ("Freeze guard 46°", body[21] 0x80), 2026-12-03: the unit **ignores the flag
+  when the frame's setpoint is 16 °C** (body[2] low bits 0) and just heats to 17 °C; with 17 °C
+  or more in the frame it turns freeze protection on (status body[21] 0x80 reads back, 8 W at
+  68 °F indoors). `set_frame` therefore never sends freeze with less than `FREEZE_FRAME_MIN_C`.
+  The accepted frame is a vector in tests/test_protocol.py; the pretend unit copies the rule.
+  The B5 capability 0x0213 (freeze protection, msmart's id) reads 01 on this unit.
+- 17 °C (63 °F) is the unit's real heat floor: 16 °C in body[2] reads back as 17, and so does
+  16 °C sent msmart's way (body[2] low bits 0, body[18] = °C − 12 = 4), tried 2026-12-03.
+  The page still offers 61 °F.
 - Still to do from the checklist below: compare with the unit's display (3), mode and fan
   changes (4), self-clean (6).
 

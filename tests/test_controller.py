@@ -131,3 +131,47 @@ class Energy(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FreezeGuard(unittest.TestCase):
+    """The pretend unit, like the real one, ignores the freeze flag when the frame says 16 °C."""
+
+    def test_preset_turns_freeze_on_and_keeps_the_setpoint(self):
+        ac = midea.MideaAC("mock", transport=FakeSerial())
+        ac.control(mode="heat", target_c=18.0, preset="none")
+        st = ac.control(preset="freeze")
+        self.assertTrue(st.freeze)
+        self.assertEqual(st.to_dict()["target_f"], 46)
+        st = ac.control(preset="none")
+        self.assertFalse(st.freeze)
+        self.assertEqual((st.mode, st.target_c), ("heat", 18.0))
+
+    def test_picking_a_temperature_ends_freeze_guard(self):
+        ac = midea.MideaAC("mock", transport=FakeSerial())
+        ac.control(mode="heat", target_c=18.0, preset="freeze")
+        self.assertTrue(ac.status.freeze)
+        st = ac.control(target_c=20.0)                  # the page's + and - buttons send only this
+        self.assertFalse(st.freeze)
+        self.assertEqual(st.target_c, 20.0)
+
+    def test_next_event_shows_freeze_guard_as_46(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ctl, _ = make(tmp, [{"name": "Leave", "time": "16:00", "days": [2], "mode": "heat",
+                                 "target_f": 61, "fan": "auto", "preset": "freeze"}])
+            nxt = ctl.next_events(now=WED.replace(hour=9))[0]
+            self.assertEqual((nxt["mode"], nxt["target_f"]), ("heat", 46))
+
+    def test_schedule_at_the_lowest_setpoint_still_turns_freeze_on(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            ctl = c.Controller(midea.MideaAC("mock", transport=FakeSerial()), c.Store(home), CFG, home)
+            sched = c.clean_schedule({"name": "Leave", "time": "16:00", "days": [0], "mode": "heat",
+                                      "target_f": 61, "fan": "auto", "preset": "freeze"})
+            ctl.apply_schedule(sched, "Schedule")
+            self.assertTrue(ctl.ac.status.freeze)
+            self.assertEqual(ctl.ac.status.mode, "heat")
+            wake = c.clean_schedule({"name": "Wake", "time": "06:30", "days": [0], "mode": "heat",
+                                     "target_f": 68, "fan": "auto", "preset": "none"})
+            ctl.apply_schedule(wake, "Schedule")
+            self.assertFalse(ctl.ac.status.freeze)
+            self.assertEqual(ctl.ac.status.to_dict()["target_f"], 68)

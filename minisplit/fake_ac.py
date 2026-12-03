@@ -91,7 +91,8 @@ class FakeSerial:
             self.s.turbo = bool(body[8] & 0x20)
             self.s.eco = bool(body[9] & 0x80)
             self.s.sleep = bool(body[10] & 1)
-            self.s.freeze = bool(body[21] & 0x80)
+            # Like the real unit: freeze protection only in heat, and not with a 16 °C setpoint.
+            self.s.freeze = bool(body[21] & 0x80) and self.s.mode == "heat" and bool(body[2] & 0x0F)
         if body[0] in (0x40, 0x41) and body[1] != 0x61:
             with self._lock:
                 self._buf += self._status_frame()

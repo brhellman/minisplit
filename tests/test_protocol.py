@@ -81,6 +81,21 @@ class RoundTrip(unittest.TestCase):
         self.assertEqual(body[2] & 0x1F, 0x15)          # 21 -> 5, plus the .5 flag
         self.assertEqual(body[7], 0x3C)                 # 0x30 | vertical swing
 
+    def test_freeze_frame_the_unit_accepted(self):
+        # Sent to the owner's unit on 2026-12-03: it turned freeze protection on. The same
+        # frame with 16 °C in body[2] (0x80) was ignored, so freeze never goes out with 16.
+        accepted = bytes.fromhex("40 03 82 66 7f 7f 00 30 00 00 04" + " 00" * 10 + " 80 00")
+        s = midea.Status(power=True, mode="heat", target_c=18.0, fan="auto", freeze=True)
+        _, body = midea.parse_frame(midea.set_frame(s, beep=False, fahrenheit_display=True, proto=3))
+        self.assertEqual(body[:-1], accepted)           # all but the message id
+        s.target_c = 16.0
+        _, body = midea.parse_frame(midea.set_frame(s, beep=False, fahrenheit_display=True, proto=3))
+        self.assertEqual(body[2] & 0x1F, 0x01)          # sent as 17 °C
+        self.assertEqual(body[21], 0x80)
+        s.freeze = False
+        _, body = midea.parse_frame(midea.set_frame(s, beep=False, fahrenheit_display=True, proto=3))
+        self.assertEqual(body[2] & 0x1F, 0x00)          # without freeze, 16 °C goes out as asked
+
     def test_temperature_conversion(self):
         for f in range(61, 87):
             self.assertEqual(midea.c_to_f(midea.f_to_c(f)), f)

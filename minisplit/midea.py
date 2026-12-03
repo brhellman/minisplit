@@ -39,7 +39,11 @@ SWING = {"off": 0x0, "vertical": 0xC, "horizontal": 0x3, "both": 0xF}
 PRESETS = ("none", "eco", "sleep", "boost", "freeze")
 
 MIN_C, MAX_C = 16.0, 30.0
-FREEZE_PROTECT_C = 8.0
+FREEZE_PROTECT_C = 8.0        # what the unit holds in freeze protection (46 °F)
+# The setpoint a freeze-protection frame must still carry. With 16 °C in it the owner's unit
+# ignores the freeze flag and just heats to its 17 °C floor (seen 2026-12-03); with 17 °C or
+# more it turns freeze protection on.
+FREEZE_FRAME_MIN_C = 17.0
 
 
 # --------------------------------------------------------------------------
@@ -240,7 +244,7 @@ class Status:
         d = asdict(self)
         d["preset"] = self.preset
         d["effective_mode"] = self.effective_mode
-        d["target_f"] = 46 if self.freeze else c_to_f(self.target_c)
+        d["target_f"] = c_to_f(FREEZE_PROTECT_C) if self.freeze else c_to_f(self.target_c)
         d["indoor_f"] = None if self.indoor_c is None else round(self.indoor_c * 1.8 + 32, 1)
         d["outdoor_f"] = None if self.outdoor_c is None else round(self.outdoor_c * 1.8 + 32)
         return d
@@ -298,6 +302,8 @@ def set_frame(s: Status, beep: bool, fahrenheit_display: bool, proto: int = 0) -
     b[0] = 0x40
     b[1] = (0x01 if s.power else 0) | 0x02 | (0x40 if beep else 0)
     t = min(max(s.target_c, MIN_C), MAX_C)
+    if s.freeze:
+        t = max(t, FREEZE_FRAME_MIN_C)
     whole = int(t)
     b[2] = ((MODE_CODES[s.mode] << 5) & 0xE0) | ((whole - 16) & 0x0F) | (0x10 if t - whole >= 0.5 else 0)
     b[3] = FAN_SPEEDS[s.fan]
@@ -567,6 +573,8 @@ class MideaAC:
             if not math.isfinite(target_c):
                 raise ValueError("setpoint must be a number")
             s.target_c = min(max(target_c, MIN_C), MAX_C)
+            if preset is None:
+                s.freeze = False                 # picking a temperature ends freeze guard
         if fan is not None:
             if fan not in FAN_SPEEDS:
                 raise ValueError(f"unknown fan speed {fan}")
@@ -582,8 +590,8 @@ class MideaAC:
             s.turbo = preset == "boost"
             s.sleep = preset == "sleep"
             s.freeze = preset == "freeze"
-            if s.freeze:
-                s.power, s.mode, s.target_c = True, "heat", FREEZE_PROTECT_C
+            if s.freeze:                         # the setpoint stays, for when freeze guard ends
+                s.power, s.mode = True, "heat"
 
         make = lambda proto: set_frame(s, self.beep, self.fahrenheit_display, proto)
         for _ in range(3):
