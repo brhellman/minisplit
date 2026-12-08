@@ -59,6 +59,20 @@ class Web(unittest.TestCase):
         self.assertEqual(headers["X-Frame-Options"], "DENY")
         self.assertNotIn("Python", headers.get("Server", ""))
 
+    def test_leaving_button_turns_freeze_guard_on_from_off(self):
+        """The page's Leaving button posts only the preset: it must work whatever the unit was doing."""
+        _, _, page = self.req("GET", "/")
+        self.assertIn(b'id="leave"', page)
+        self.req("POST", "/api/control", {"mode": "heat", "target_f": 68})
+        self.req("POST", "/api/control", {"mode": "off"})
+        status, _, body = self.req("POST", "/api/control", {"preset": "freeze"})
+        st = json.loads(body)["status"]
+        self.assertEqual(status, 200)
+        self.assertEqual((st["effective_mode"], st["preset"], st["target_f"]), ("heat", "freeze", 46))
+        _, _, body = self.req("POST", "/api/control", {"preset": "none"})   # the second tap
+        st = json.loads(body)["status"]
+        self.assertEqual((st["effective_mode"], st["preset"], st["target_f"]), ("heat", "none", 68))
+
     def test_login_required(self):
         status, headers, _ = self.req("GET", "/api/state", auth=False)
         self.assertEqual(status, 401)

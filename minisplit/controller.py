@@ -23,6 +23,8 @@ MAX_SCHEDULES = 50
 SETPOINT_MIN_F, SETPOINT_MAX_F = 61, 86
 OFF_TIMER_MAX_MIN = 24 * 60
 SELF_CLEAN_ASSUMED_MAX_S = 50 * 60     # MrCool: cycle ends on its own after 20-45 min
+FREEZE_SAFETY_AFTER_S = 60             # the room must read cold this long before freeze safety acts
+FREEZE_SAFETY_RETRY_S = 120            # between tries when the unit doesn't take the command
 
 DEFAULT_SCHEDULES = [
     {"name": "Wake",    "time": "06:30", "days": [0, 1, 2, 3, 4], "mode": "heat", "target_f": 70, "fan": "auto",   "preset": "none"},
@@ -231,6 +233,10 @@ class Controller:
         # self-clean
         self.self_clean_running: bool | None = None
         self.self_clean_started: float | None = None
+        # freeze safety
+        self._cold_since: float | None = None       # monotonic: cold and not heating since then
+        self._safety_tried: float | None = None     # monotonic: last command sent
+        self._safety_failed = False                 # the failure is already in the activity list
         self._stop = threading.Event()
 
     def note(self, text: str) -> None:
@@ -280,6 +286,51 @@ class Controller:
             self.apply(label, mode="off")
         else:
             self.apply(label, mode=s["mode"], target_f=s["target_f"], fan=s["fan"], preset=s["preset"])
+
+    # -- freeze safety -----------------------------------------------------
+    def freeze_safety(self, now: float | None = None) -> None:
+        """Turn Freeze guard on when the room is cold and the unit isn't heating.
+
+        This is the backstop behind the schedules: it doesn't care who turned the unit off
+        (remote, page, off timer, a schedule) and it runs while schedules are paused. It only
+        acts on a fresh reading that has stayed under `freeze_safety_f` for a minute.
+        """
+        limit_f = self.cfg.get("freeze_safety_f", 0)
+        now = time.monotonic() if now is None else now
+        st = self.ac.status
+        cold = bool(limit_f and st is not None and self.ac.connected and st.indoor_c is not None
+                    and st.indoor_c * 1.8 + 32 < limit_f
+                    and not (st.power and st.mode in ("heat", "auto")))
+        if not cold:
+            self._cold_since, self._safety_tried, self._safety_failed = None, None, False
+            return
+        if self._cold_since is None:
+            self._cold_since = now
+        waited = now - self._cold_since
+        if waited < FREEZE_SAFETY_AFTER_S:
+            return
+        if self.self_clean_running and waited < SELF_CLEAN_ASSUMED_MAX_S:
+            return                                  # let a self-clean finish, but never wait for ever
+        if self._safety_tried is not None and now - self._safety_tried < FREEZE_SAFETY_RETRY_S:
+            return
+        self._safety_tried = now
+        room = f"{st.indoor_c * 1.8 + 32:.0f}°F"
+        was = st.effective_mode.replace("_", " ")
+        try:
+            after = self.ac.control(preset="freeze")
+            ok = after.power and after.mode == "heat"
+            problem = "the unit didn't switch to heat"
+        except (ConnectionError, ValueError) as e:
+            ok, problem = False, str(e)
+        if ok:
+            self._safety_failed = False
+            holding = "Freeze guard 46° is on" if after.freeze else f"heating to {midea.c_to_f(after.target_c)}°F"
+            self.note(f"Freeze safety: room at {room} with the unit {'off' if was == 'off' else 'in ' + was}, "
+                      f"so {holding}")
+        elif not self._safety_failed:               # say it once, keep trying quietly
+            self._safety_failed = True
+            log.warning("freeze safety could not turn the heat on: %s", problem)
+            self.note(f"Freeze safety: room at {room} but the heat didn't come on ({problem}). Trying again")
 
     # -- schedule maths ----------------------------------------------------
     @staticmethod
@@ -422,6 +473,10 @@ class Controller:
             except Exception as e:
                 log.exception("schedule tick failed")
                 self.note(f"Schedule error: {e}")
+            try:                                    # on its own, so a schedule error can't stop it
+                self.freeze_safety()
+            except Exception:
+                log.exception("freeze safety check failed")
             self._stop.wait(10)
 
     def tick(self, now: datetime) -> None:
@@ -549,6 +604,7 @@ class Controller:
             "schedules_enabled": self.store.get("schedules_enabled"),
             "schedules": self.store.get("schedules"),
             "off_at": self.store.get("off_at"),
+            "freeze_safety_f": self.cfg.get("freeze_safety_f", 0),
             "current_schedule": latest[1]["name"] if latest else None,
             "next": self.next_events(),
             "activity": list(self.activity)[:25],

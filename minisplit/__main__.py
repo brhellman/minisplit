@@ -36,6 +36,7 @@ DEFAULT_CONFIG = {
     "display_fahrenheit": True,
     "history_days": 365,
     "power_format": "auto",         # auto / bcd / binary
+    "freeze_safety_f": 46,          # room colder than this and the unit not heating: Freeze guard on. 0 = never
 }
 
 
@@ -67,6 +68,9 @@ def load_config(path: Path) -> dict:
     need(isinstance(cfg["poll_seconds"], (int, float)) and 2 <= cfg["poll_seconds"] <= 60, "poll_seconds must be 2-60")
     need(isinstance(cfg["history_days"], int) and 1 <= cfg["history_days"] <= 3650, "history_days must be 1-3650")
     need(cfg["power_format"] in ("auto", "bcd", "binary"), "power_format must be auto, bcd or binary")
+    fs = cfg["freeze_safety_f"]
+    need(isinstance(fs, (int, float)) and not isinstance(fs, bool) and (fs == 0 or 35 <= fs <= 60),
+         "freeze_safety_f must be 35-60 (°F), or 0 to turn it off")
     if not cfg["password"] and cfg["listen"] not in ("127.0.0.1", "::1", "localhost"):
         log.warning("no password set: anyone on your network can control the unit")
     return cfg

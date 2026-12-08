@@ -60,6 +60,9 @@ function render(s){
     $("outdoor").textContent=st.outdoor_f==null?"--":st.outdoor_f+"°";
     for(const b of $("modes").children) b.setAttribute("aria-pressed",b.dataset.mode===m);
     for(const k of ["fan","swing","preset"]) if(ROOT.activeElement!==$(k)) $(k).value=st[k];
+    const guard=m==="heat"&&st.preset==="freeze";
+    $("leave").setAttribute("aria-pressed",guard);
+    $("leave").textContent=guard?"Freeze guard 46° is on. Back to heat":"Leaving: Freeze guard 46°";
   }
   $("hold").textContent=s.schedules_enabled?"Pause schedules":"Schedules paused";
   $("hold").classList.toggle("warn",!s.schedules_enabled);
@@ -67,6 +70,7 @@ function render(s){
     : s.current_schedule?`Following "${s.current_schedule}".`:"No schedule has run yet.";
   const n=s.schedules_enabled&&s.next[0];
   $("nextline").textContent=n?`Next: ${n.name} ${dayName(n.at)} at ${fmtTime(n.at)}, ${n.mode==="off"?"off":n.mode==="self_clean"?"self-clean":n.target_f+"°F "+n.mode.replace("_"," ")}.`:"";
+  $("safetyline").textContent=s.freeze_safety_f?`Freeze safety: if the room drops below ${s.freeze_safety_f}°F and the unit isn't heating, Freeze guard 46° turns on, even when it was switched off or schedules are paused.`:"Freeze safety is turned off in config.json.";
   $("timerline").textContent=s.off_at?`Turning off at ${fmtTime(s.off_at*1000)}.`:"No off timer set.";
   $("cancelTimer").style.display=s.off_at?"":"none";
   renderPower(s.power); renderClean(s.self_clean,cleaning);
@@ -118,6 +122,8 @@ function nudge(d){
 }
 $("up").onclick=()=>nudge(1);$("down").onclick=()=>nudge(-1);
 for(const k of ["fan","swing","preset"]) $(k).onchange=e=>control({[k]:e.target.value});
+/* one tap when leaving: Freeze guard from any mode, off included; a second tap goes back to heat at the setpoint from before */
+$("leave").onclick=()=>control({preset:$("leave").getAttribute("aria-pressed")==="true"?"none":"freeze"});
 $("hold").onclick=()=>post("/api/schedules_enabled",{enabled:!state.schedules_enabled});
 $("resume").onclick=()=>post("/api/resume",{});
 /* force a check now instead of waiting for the next poll; the Pi reopens the serial port if the unit was silent */

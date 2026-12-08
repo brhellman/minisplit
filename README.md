@@ -78,8 +78,24 @@ settings file, restart, and delete `addons/minisplit.json` from the dashboard's 
 | display_fahrenheit | true | unit's own display |
 | history_days | 365 | |
 | power_format | auto | `binary` if watts look far too low, `bcd` if they jump around |
+| freeze_safety_f | 46 | room colder than this (°F) while the unit isn't heating: Freeze guard 46° comes on. 35-60, or `0` to turn it off |
 
 Restart after editing: `sudo systemctl restart minisplit`.
+
+### Freeze safety
+
+A backstop for anything in the room that must not freeze. Every 10 seconds the controller
+looks at the room temperature the unit reports. If it has been under `freeze_safety_f` for a
+minute and the unit is not heating (off, or in cool, dry or fan only), it turns Freeze guard
+46° on and says so under Activity. It does this whoever turned the unit off (the remote, the
+page, the off timer, a schedule) and while schedules are paused, so below that temperature
+the unit can't be kept off: set `freeze_safety_f` to `0`, or cut its power, to work on it.
+A running self-clean is given up to 50 minutes to finish first. The default is the 46 °F that
+Freeze guard itself holds, so a unit that was switched off never lets the room get colder
+than a unit left on Freeze guard would.
+
+It can only help while the Pi is running, the serial cable is connected and the unit has
+power. The reading is the air at the indoor unit, high on the wall; the floor is colder.
 
 ## Try it without hardware
 

@@ -72,6 +72,12 @@ Three threads plus the HTTP server's per-request threads:
   timer, then `due_schedules(now)`, which fires each schedule whose time falls in
   (last tick, now]. Late ticks catch up; clock jumps over 10 min (NTP at boot,
   DST fall-back) don't replay; keys `id@YYYY-MM-DD HH:MM` prevent double firing.
+  After each tick, in its own try block, it calls `freeze_safety()`: room under the config's
+  `freeze_safety_f` (46 °F, the owner's choice on 2026-12-03 to buy time; 0 = off) for 60 s on a fresh reading and the unit not on in heat or
+  auto → `control(preset="freeze")`. It ignores `schedules_enabled`, retries every 2 min if the
+  unit doesn't take it (one activity note per failure streak), and waits at most
+  `SELF_CLEAN_ASSUMED_MAX_S` for a running self-clean. Owner's reason: plants in the shed must
+  never freeze, whatever the remote or the schedules last did. Not yet seen firing on the real unit.
 - **watchdog**: sends `WATCHDOG=1` to systemd only while both heartbeats are under
   90 s old. WatchdogSec=120 in the unit, so a hung thread gets the service restarted.
 
