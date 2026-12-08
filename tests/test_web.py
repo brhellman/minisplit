@@ -119,6 +119,12 @@ class Web(unittest.TestCase):
                                 headers={"Content-Type": "application/json"})
         self.assertEqual(status, 413)
 
+    def test_negative_content_length(self):
+        """A negative length must not turn the 64 KB cap into read-until-the-client-hangs-up."""
+        status, _, _ = self.req("POST", "/api/control", body=b"{}",
+                                headers={"Content-Type": "application/json", "Content-Length": "-1"})
+        self.assertEqual(status, 400)
+
     def test_no_path_traversal(self):
         for path in ("/../server.py", "/static/../web.py", "/%2e%2e/web.py", "/etc/passwd"):
             status, _, _ = self.req("GET", path)

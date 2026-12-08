@@ -131,6 +131,8 @@ def make_server(ctl: c.Controller, cfg: dict) -> ThreadingHTTPServer:
                 length = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 raise HTTPError(400, "bad Content-Length") from None
+            if length < 0:              # read(-1) would read until the client hangs up, past the cap
+                raise HTTPError(400, "bad Content-Length")
             if length > MAX_BODY:
                 raise HTTPError(413, "request too large")
             try:

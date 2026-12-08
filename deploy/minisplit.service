@@ -48,8 +48,9 @@ SystemCallArchitectures=native
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 MemoryMax=200M
 
-# Network: answer only your home network. 100.64.0.0/10 is for Tailscale,
-# if you use it for remote access; delete it if you don't.
+# Network: answer only private, link-local and multicast addresses, so your home
+# network and nothing on the internet. 100.64.0.0/10 is for Tailscale, if you use
+# it for remote access; delete it if you don't.
 IPAddressDeny=any
 IPAddressAllow=localhost link-local multicast 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 fc00::/7
 

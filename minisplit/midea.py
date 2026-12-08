@@ -7,7 +7,8 @@ Frame layouts here were checked byte-for-byte against real captured traffic
 The indoor unit's "USB" port is really 9600-baud 8N1 serial. This module
 builds and parses the same frames the Wi-Fi dongle uses, based on the
 open-source MideaUART library (the basis of ESPHome's midea component) and
-msmart. Nothing here talks to the network.
+msmart. Nothing here talks to the network (the Pi's own LAN address is looked up
+locally, to tell the unit what its Wi-Fi stick would).
 """
 from __future__ import annotations
 

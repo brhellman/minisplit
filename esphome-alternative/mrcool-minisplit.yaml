@@ -5,7 +5,7 @@
 #
 #  Files:  mrcool-minisplit.yaml  (this file)
 #          schedule_slot.yaml      (one schedule slot, included 6x below)
-#          secrets.yaml            (your passwords - see README section in chat)
+#          secrets.yaml            (your passwords: copy secrets.example.yaml)
 # ===========================================================================
 
 substitutions:

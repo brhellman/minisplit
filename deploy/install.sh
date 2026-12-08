@@ -36,7 +36,7 @@ IP=$(hostname -I 2>/dev/null | awk '{print $1}')
 # Next to the shed solar dashboard (solar_tesla_charger): that one owns port 8080, the login
 # and HTTPS, and shows this page as an add-on tab. So answer only the Pi itself, on 8081, with
 # no second login (done once, while the port is still the default; later edits stay), and
-# register with the dashboard by dropping deploy/solar-addon.json into its addons/ folder.
+# on every run register with the dashboard by dropping deploy/solar-addon.json into its addons/ folder.
 SOLAR=""
 if systemctl cat sungold-monitor.service >/dev/null 2>&1 && [ -f "$CFG" ]; then
   echo "==> Solar dashboard found: serving through its Mini split tab"

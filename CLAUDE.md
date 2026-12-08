@@ -15,9 +15,9 @@ Owner's setup and preferences:
   → indoor unit. TXD→D+, RXD→D−, GND→GND, VBUS unconnected.
 - US user: **°F everywhere in the UI**. The wire protocol is °C (0.5 °C steps).
 - Goals: no cloud, everything local, reliable, secure, nice-looking UI.
-- No hardware has been tested yet. Everything was built against captured frames
-  and a mock unit. The first real-hardware session should follow
-  "First run on real hardware" below.
+- Built against captured frames and a mock unit, then run on the owner's unit since
+  2026-11-23: see "Verified on the owner's unit". Not yet tried there: self-clean, mode
+  and fan changes from the page, comparing with the unit's display, the ESPHome config.
 
 ## Layout
 
@@ -29,7 +29,10 @@ Owner's setup and preferences:
       fake_ac.py     pretend indoor unit used by --mock and the tests
       static/        index.html, app.js, app.css (no inline JS/CSS: the CSP forbids it)
     tests/           unittest suite (protocol vectors, scheduler, validation, web attacks, real pty serial)
-    deploy/          minisplit.service (hardened systemd unit), install.sh, uninstall.sh
+    deploy/          minisplit.service (hardened systemd unit), install.sh, uninstall.sh,
+                     solar-addon.json (registration as a tab of the solar dashboard)
+    setup.sh         guided setup: asks for adapter, port, password, freeze safety, time zone,
+                     then runs deploy/install.sh and applies the answers
     esphome-alternative/  ESPHome YAML for an ESP8266 dongle instead of the Pi (separate path)
     docs/screenshots/     UI previews
 
@@ -40,6 +43,7 @@ Owner's setup and preferences:
     python3 -m unittest discover -s tests -t .    # all tests (~2 s); must stay green
     python3 -m pyflakes minisplit tests           # lint (pip install pyflakes)
     sudo ./deploy/install.sh                      # on the Pi: install/update the service
+    sudo ./setup.sh                               # the same, asking for the settings first (--dry-run to look)
 
 The first run creates `<home>/config.json` with a random password and logs it.
 
@@ -49,8 +53,8 @@ The first run creates `<home>/config.json` with a random password and logs it.
    no npm. The Pi runs this for years; fewer moving parts wins.
 2. **Never edit the hex vectors in tests/test_protocol.py.** They are real
    captured frames. If a vector fails, the code is wrong.
-3. **Every value from HTTP goes through a `clean_*` validator** in controller.py
-   before it reaches the controller or disk. Add a test for each new field.
+3. **Every value from HTTP goes through a `clean_*` validator** in controller.py (or an
+   explicit type and range check in web.py) before it reaches the controller or disk. Add a test for each new field.
 4. **Keep the web security checks** in web.py: Host allow-list (DNS rebinding),
    JSON-only + same-origin POSTs (CSRF), constant-time auth, 64 KB body cap,
    CSP headers. tests/test_web.py covers them; add a test for any new endpoint.
@@ -82,8 +86,9 @@ Three threads plus the HTTP server's per-request threads:
   90 s old. WatchdogSec=120 in the unit, so a hung thread gets the service restarted.
 
 `MideaAC` holds one lock per exchange, so polls, schedules and web commands never
-interleave frames. On OSError (adapter unplugged) it closes the port and reopens
-within about 5 s (tested in tests/test_serial.py with a real pty).
+interleave frames. On a port error (`PORT_ERRORS`: OSError or termios.error, adapter
+unplugged) it closes the port and retries about every 5 s; 10 s was measured on the live
+service. The reconnect logic is tested in tests/test_serial.py over a real pty.
 
 Resources measured with the mock: ~24 MB RSS, 4 threads, CPU too small to measure
 at 5 s polling.
@@ -91,6 +96,7 @@ at 5 s polling.
 ## Protocol notes (what's verified and what isn't)
 
 Frame: `AA len AC (len^AC) 00 00 00 00 proto type | body... | crc8(body) | checksum`
+- `(len^AC)` is what our frames carry in byte 3; the unit sends 00 there and it is not checked.
 - len = total length − 1; crc8 = CRC-8/MAXIM over the body; checksum = two's
   complement of the sum of bytes 1..n−1.
 - Byte 8 (proto): units differ (0x00 / 0x02 / 0x03). The code adopts whatever the
@@ -120,13 +126,15 @@ Verified byte-for-byte against captured traffic (vectors in tests):
 - Self-clean via property 0x39 over UART. It's documented for the Wi-Fi/LAN path
   (midea-lan), and the dongle normally passes these frames through, but nobody has
   confirmed it on a MrCool 5th gen over serial. Fallback: the remote's Self Clean button.
-- Whether the watts are right. No reference meter has been compared yet.
+- Whether the watts are right: about 10% under the inverter's load reading (below), but
+  no reference meter has been compared yet.
 - The ESPHome alternative: ESPHome issue #16601 reports ESP8266 UART RX trouble
   since 2026.1.0.
 
 **Verified on the owner's unit (first hardware session, 2026-11-23):**
-- It answers to proto byte `0x03` and needs no network-status handshake: status polls and
-  a setpoint change (65 → 66 → 65 °F, read back from the unit) work without it.
+- It answers to proto byte `0x03`. Status polls and a setpoint change (65 → 66 → 65 °F,
+  read back from the unit) work without a network-status handshake, but see "Short
+  silences" below for what the unanswered queries cost.
 - Capabilities reply arrives (B5); self-clean (0x39) is listed as supported, not yet run.
 - Power is reported, auto-detected as `binary` (661 W heating, 8-12 W idle).
 - Short silences: since at least 2026-11-25, ~300 polls/day (one every 4-5 min) get no reply to
@@ -137,7 +145,7 @@ Verified byte-for-byte against captured traffic (vectors in tests):
   with whatever the unit sent (`poll_miss`: frames queued before our query, other frame types,
   stray bytes); WARNING only after 30 s of silence.
   **Captured 2026-12-01 19:09:38:** the unit sends a network-status query (type 0x63, proto 0x08,
-  zero body) `aa 1e ac 00 00 00 00 00 08 63` + 19×00 + `cb` before our poll, repeats it, and our
+  zero body) `aa 1e ac 00 00 00 00 00 08 63` + 19×00 (body) + `00` (crc) + `cb` before our poll, repeats it, and our
   C0 reply arrives garbled ("bad" frame) with stray bytes. So the misses are collisions with
   unanswered 0x63 requests. Since 2026-12-01 we play the Wi-Fi dongle, as MideaUART does
   (dudanov, NetworkNotifyData): every 0x63 seen (queued before a query or during one) gets an
@@ -234,14 +242,16 @@ Serial adapters on the owner's Pi (`shed-pi`, three of them, so always use by-id
 LAN appliance over plain HTTP. Threats handled: other devices on the LAN (login),
 malicious websites opened on LAN browsers (CSRF + DNS rebinding), malformed input
 (validation, body cap), process compromise (systemd sandbox: DynamicUser,
-ProtectSystem=strict, IPAddressAllow private ranges only, no capabilities).
+ProtectSystem=strict, IPAddressAllow private, link-local, multicast and the
+Tailscale range only, no capabilities).
 Not handled: someone sniffing LAN traffic (no TLS); put Caddy or nginx in front if
 needed. Remote access should go through Tailscale/WireGuard, never port forwarding.
 
 ## Data
 
 `$MINISPLIT_HOME` (`/var/lib/minisplit` under systemd, `./data` in dev):
-- `config.json` (mode 600), validated at startup; unknown keys are ignored with a warning.
+- `config.json` (mode 600), validated at startup (every key but `listen`, `beep` and
+  `display_fahrenheit`); unknown keys are ignored with a warning.
 - `state.json`: schedules, hold, off timer, price per kWh. A corrupt file is moved
   aside and defaults are loaded.
 - `history/YYYY-MM-DD.csv`: time, mode, target_f, indoor_f, outdoor_f, power_w,
